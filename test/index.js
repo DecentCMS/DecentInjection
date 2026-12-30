@@ -1,279 +1,303 @@
-// Decent Injection (c) 2014-2015 Bertrand Le Roy, under MIT. See LICENSE.txt for licensing details.
-'use strict';
-var expect = require('chai').expect;
-var scope = require('../lib/scope');
+// Decent Injection (c) 2014-2026 Bertrand Le Roy, under MIT. See LICENSE.txt for licensing details.
+import scope from '../index.mjs';
+import {describe, it} from 'node:test';
+import assert from 'node:assert';
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 describe('scope', function() {
   it('adds methods', function() {
-    var scoped = {};
+    const scoped = {};
     scope('', scoped, {});
 
-    expect(scoped)
-      .to.respondTo('require')
-      .and.to.respondTo('initialize')
-      .and.to.respondTo('register')
-      .and.to.respondTo('getServices')
-      .and.to.respondTo('callService')
-      .and.to.respondTo('lifecycle')
-      .and.to.respondTo('makeSubScope');
+    assert.ok(scoped.require);
+    assert.ok(scoped.initialize);
+    assert.ok(scoped.register);
+    assert.ok(scoped.getServices);
+    assert.ok(scoped.callService);
+    assert.ok(scoped.lifecycle);
+    assert.ok(scoped.makeSubScope);
   });
 
   it('returns the scoped object', function() {
-    var theObject = {};
-    var scoped = scope('', theObject, {});
+    const theObject = {};
+    const scoped = scope('', theObject, {});
 
-    expect(theObject).to.equal(scoped);
+    assert.equal(theObject, scoped);
   });
 
   it('retrieves service instances', function() {
-    function ServiceClass() {}
-    ServiceClass.transient = true;
-    var scoped = scope('', {}, {
+    class ServiceClass {
+      static transient = true;
+    }
+
+    const scoped = scope('', {}, {
       service: [ServiceClass]
     });
 
-    var serviceInstance = scoped.require('service');
+    const serviceInstance = scoped.require('service');
 
-    expect(serviceInstance)
-      .to.be.an.instanceOf(ServiceClass);
+    assert.ok(serviceInstance instanceof ServiceClass);
   });
 
   it('retrieves a different instance every time require is called', function() {
-    function ServiceClass() {}
-    ServiceClass.transient = true;
-    var scoped = scope('', {}, {
+    class ServiceClass {
+      static transient = true;
+    }
+
+    const scoped = scope('', {}, {
       service: [ServiceClass]
     });
 
-    var serviceInstance1 = scoped.require('service');
-    var serviceInstance2 = scoped.require('service');
+    const serviceInstance1 = scoped.require('service');
+    const serviceInstance2 = scoped.require('service');
 
-    expect(serviceInstance1)
-      .to.be.an.instanceOf(ServiceClass);
-    expect(serviceInstance2)
-      .to.be.an.instanceOf(ServiceClass);
-    expect(serviceInstance1)
-      .to.not.equal(serviceInstance2);
+    assert.ok(serviceInstance1 instanceof ServiceClass);
+    assert.ok(serviceInstance2 instanceof ServiceClass);
+    assert.notEqual(serviceInstance1, serviceInstance2);
   });
 
   it('retrieves the same singleton instance every time require is called', function() {
-    function ServiceClass() {}
-    ServiceClass.scope = '';
-    var scoped = scope('', {}, {
+    class ServiceClass {
+      static scope = '';
+    }
+
+    const scoped = scope('', {}, {
       service: [ServiceClass]
     });
 
-    var serviceInstance1 = scoped.require('service');
-    var serviceInstance2 = scoped.require('service');
+    const serviceInstance1 = scoped.require('service');
+    const serviceInstance2 = scoped.require('service');
 
-    expect(serviceInstance1)
-      .to.be.an.instanceOf(ServiceClass)
-      .and.to.equal(serviceInstance2);
+    assert.ok(serviceInstance1 instanceof ServiceClass);
+    assert.equal(serviceInstance1, serviceInstance2);
   });
 
   it('retrieves different singleton instances from different scopes', function() {
-    function ServiceClass() {}
-    ServiceClass.scope = '';
-    var scoped1 = scope('', {}, {
+    class ServiceClass {
+      static scope = '';
+    }
+
+    const scoped1 = scope('', {}, {
       service: [ServiceClass]
     });
-    var scoped2 = scope('', {}, {
+    const scoped2 = scope('', {}, {
       service: [ServiceClass]
     });
 
-    var serviceInstance1 = scoped1.require('service');
-    var serviceInstance2 = scoped2.require('service');
+    const serviceInstance1 = scoped1.require('service');
+    const serviceInstance2 = scoped2.require('service');
 
-    expect(serviceInstance1)
-      .to.not.equal(serviceInstance2);
+    assert.notEqual(serviceInstance1,serviceInstance2);
   });
 
   it('returns the last service from require', function() {
-    function ServiceClass1() {}
-    ServiceClass1.transient = true;
-    function ServiceClass2() {}
-    ServiceClass2.transient = true;
-    var scoped = scope('', {}, {
+    class ServiceClass1 {
+      static transient = true;
+    }
+    class ServiceClass2 {
+      static transient = true;
+    }
+
+    const scoped = scope('', {}, {
       service: [ServiceClass1, ServiceClass2]
     });
 
-    var serviceInstance = scoped.require('service');
+    const serviceInstance = scoped.require('service');
 
-    expect(serviceInstance)
-      .to.be.an.instanceOf(ServiceClass2);
+    assert.ok(serviceInstance instanceof ServiceClass2);
   });
 
   it('returns all services from getServices', function() {
-    function ServiceClass1() {}
-    ServiceClass1.transient = true;
-    function ServiceClass2() {}
-    ServiceClass2.transient = true;
-    var scoped = scope('', {}, {
+    class ServiceClass1 {
+      static transient = true;
+    }
+    class ServiceClass2 {
+      static transient = true;
+    }
+
+    const scoped = scope('', {}, {
       service: [ServiceClass1, ServiceClass2]
     });
 
-    var serviceInstances = scoped.getServices('service');
+    const serviceInstances = scoped.getServices('service');
 
-    expect(serviceInstances.length).to.equal(2);
-    expect(serviceInstances[0])
-      .to.be.an.instanceOf(ServiceClass1);
-    expect(serviceInstances[1])
-      .to.be.an.instanceOf(ServiceClass2);
+    assert.equal(serviceInstances.length, 2);
+    assert.ok(serviceInstances[0] instanceof ServiceClass1);
+    assert.ok(serviceInstances[1] instanceof ServiceClass2);
   });
 
   it('returns new instances of services every time from getServices', function() {
-    function ServiceClass1() {}
-    ServiceClass1.transient = true;
-    function ServiceClass2() {}
-    ServiceClass2.transient = true;
-    var scoped = scope('', {}, {
+    class ServiceClass1 {
+      static transient = true;
+    }
+    class ServiceClass2 {
+      static transient = true;
+    }
+
+    const scoped = scope('', {}, {
       service: [ServiceClass1, ServiceClass2]
     });
 
-    var serviceInstances1 = scoped.getServices('service');
-    var serviceInstances2 = scoped.getServices('service');
+    const serviceInstances1 = scoped.getServices('service');
+    const serviceInstances2 = scoped.getServices('service');
 
-    expect(serviceInstances1[0])
-      .to.not.equal(serviceInstances2[0]);
-    expect(serviceInstances1[1])
-      .to.not.equal(serviceInstances2[1]);
+    assert.notEqual(serviceInstances1[0], serviceInstances2[0]);
+    assert.notEqual(serviceInstances1[1], serviceInstances2[1]);
   });
 
   it('returns the same instances of singleton services every time from getServices', function() {
-    function ServiceClass1() {}
-    ServiceClass1.scope = '';
-    function ServiceClass2() {}
-    ServiceClass2.scope = '';
-    var scoped = scope('', {}, {
+    class ServiceClass1 {
+      static scope = '';
+    }
+    class ServiceClass2 {
+      static scope = '';
+    }
+
+    const scoped = scope('', {}, {
       service: [ServiceClass1, ServiceClass2]
     });
 
-    var serviceInstances1 = scoped.getServices('service');
-    var serviceInstances2 = scoped.getServices('service');
+    const serviceInstances1 = scoped.getServices('service');
+    const serviceInstances2 = scoped.getServices('service');
 
-    expect(serviceInstances1[0])
-      .to.be.an.instanceOf(ServiceClass1)
-      .and.to.equal(serviceInstances2[0]);
-    expect(serviceInstances1[1])
-      .to.be.an.instanceOf(ServiceClass2)
-      .and.to.equal(serviceInstances2[1]);
+    assert.ok(serviceInstances1[0] instanceof ServiceClass1);
+    assert.equal(serviceInstances1[0], serviceInstances2[0]);
+    assert.ok(serviceInstances1[1] instanceof ServiceClass2);
+    assert.equal(serviceInstances1[1], serviceInstances2[1]);
   });
 
   it('returns singletons from the right scope', function() {
-    function ServiceClass(scope) {
-      this.scope = scope;
+    class ServiceClass {
+      constructor(scope) {
+        this.scope = scope;
+      }
+      static init(scope) {
+        initializedToScope = scope;
+      }
+      static scope = 'outer';
     }
-    ServiceClass.scope = 'outer';
-    var initializedToScope = null;
-    ServiceClass.init = function(scope) {
-      initializedToScope = scope;
-    };
-    var outerScope = scope('outer', {}, {
+
+    let initializedToScope = null;
+    const outerScope = scope('outer', {}, {
       service: [ServiceClass]
     });
     outerScope.initialize();
-    var innerScope = scope('inner', {}, {
+    const innerScope = scope('inner', {}, {
       service: [ServiceClass]
     }, outerScope);
     innerScope.initialize();
 
-    expect(initializedToScope).to.equal(outerScope);
+    assert.equal(initializedToScope, outerScope);
 
-    var serviceInstanceFromInner = innerScope.require('service');
-    var serviceInstanceFromOuter = outerScope.require('service');
+    const serviceInstanceFromInner = innerScope.require('service');
+    const serviceInstanceFromOuter = outerScope.require('service');
 
-    expect(serviceInstanceFromInner.scope).to.equal(outerScope);
-    expect(serviceInstanceFromInner).to.equal(serviceInstanceFromOuter);
+    assert.equal(serviceInstanceFromInner.scope, outerScope);
+    assert.equal(serviceInstanceFromInner, serviceInstanceFromOuter);
   });
 
   it('returns static instances of static services', function() {
-    var StaticService1 = function() {};
-    StaticService1.isStatic = true;
-    var StaticService2 = {};
-    var scoped = scope('', {}, {
+    class StaticService1 {
+      constructor() { }
+      static static = true;
+    }
+    const StaticService2 = {};
+
+    const scoped = scope('', {}, {
       service: [StaticService1, StaticService2]
     });
 
-    var instances = scoped.getServices('service');
+    const instances = scoped.getServices('service');
 
-    expect(instances[0]).to.equal(StaticService1);
-    expect(instances[1]).to.equal(StaticService2);
+    assert.equal(instances[0], StaticService1);
+    assert.equal(instances[1], StaticService2);
   });
 
   it('passes itself as the first parameter of the constructor when building instances, and the options as the second', function() {
-    function ServiceClass(scope, options) {
-      this.scope = scope;
-      this.options = options;
+    class ServiceClass {
+      constructor(scope, options) {
+        this.scope = scope;
+        this.options = options;
+      }
+      static transient = true;
     }
-    ServiceClass.transient = true;
 
-    function SingletonClass(scope, options) {
-      this.scope = scope;
-      this.options = options;
+    class SingletonClass {
+      constructor(scope, options) {
+        this.scope = scope;
+        this.options = options;
+      }
+      static scope = '';
     }
-    SingletonClass.scope = '';
-    var scoped = scope('', {}, {
+
+    const scoped = scope('', {}, {
       service: [ServiceClass],
       singleton: [SingletonClass],
       both: [ServiceClass, SingletonClass]
     });
-    var options = {};
+    const options = {};
 
-    var instance = scoped.require('service', options);
-    expect(instance.scope).to.equal(scoped);
-    expect(instance.options).to.equal(options);
+    let instance = scoped.require('service', options);
+    assert.equal(instance.scope, scoped);
+    assert.equal(instance.options, options);
 
     instance = scoped.require('singleton', options);
-    expect(instance.scope).to.equal(scoped);
-    expect(instance.options).to.equal(options);
+    assert.equal(instance.scope, scoped);
+    assert.equal(instance.options, options);
 
     instance = scoped.getServices('both', options);
-    expect(instance[0].scope).to.equal(scoped);
-    expect(instance[0].options).to.equal(options);
-    expect(instance[1].scope).to.equal(scoped);
-    expect(instance[1].options).to.equal(options);
+    assert.equal(instance[0].scope, scoped);
+    assert.equal(instance[0].options, options);
+    assert.equal(instance[1].scope, scoped);
+    assert.equal(instance[1].options, options);
   });
 
   it('can pass dependencies as constructor parameters as described by `inject`', function() {
-    function ServiceClass(singleton, otherService, scope, options) {
-      this.scope = scope;
-      this.singleton = singleton;
-      this.other = otherService;
-      this.options = options;
+    class ServiceClass {
+      constructor(singleton, otherService, scope, options) {
+        this.scope = scope;
+        this.singleton = singleton;
+        this.other = otherService;
+        this.options = options;
+      }
+      static inject = ['singleton', 'other-service', 'the-scope'];
+      static scope = 'the-scope';
+      static transient = true;
     }
-    ServiceClass.inject = ['singleton', 'other-service', 'the-scope'];
-    ServiceClass.scope = 'the-scope';
-    ServiceClass.transient = true;
 
-    function SingletonClass(scope, options) {
-      this.scope = scope;
-      this.options = options;
+    class SingletonClass {
+      constructor(scope, options) {
+        this.scope = scope;
+        this.options = options;
+      }
+      static scope = 'the-scope';
     }
-    SingletonClass.scope = 'the-scope';
 
-    function OtherService() {}
-    OtherService.transient = true;
+    class OtherService {
+      static transient = true;
+    }
 
-    var scoped = scope('the-scope', {}, {
+    const scoped = scope('the-scope', {}, {
       service: [ServiceClass],
       singleton: [SingletonClass],
       'other-service': [OtherService]
     });
-    var options = {};
+    const options = {};
 
-    var instance1 = scoped.require('service', options);
-    expect(instance1.scope).to.equal(scoped);
-    expect(instance1.options).to.equal(options);
-    expect(instance1.singleton).to.be.an.instanceOf(SingletonClass);
-    expect(instance1.other).to.be.an.instanceOf(OtherService);
+    const instance1 = scoped.require('service', options);
+    assert.equal(instance1.scope, scoped);
+    assert.equal(instance1.options, options);
+    assert.ok(instance1.singleton instanceof SingletonClass);
+    assert.ok(instance1.other instanceof OtherService);
 
-    var instance2 = scoped.require('service', options);
-    expect(instance2.singleton).to.equal(instance1.singleton);
-    expect(instance2.other).to.not.equal(instance1.other);
+    const instance2 = scoped.require('service', options);
+    assert.equal(instance2.singleton, instance1.singleton);
+    assert.notEqual(instance2.other, instance1.other);
   });
 
   it('can pass dependencies as properties, as described by `injectProperties`', function() {
-    var service = {
+    const service = {
       injectProperties: {
         singleton: 'singleton',
         other: 'other-service',
@@ -281,163 +305,174 @@ describe('scope', function() {
       }
     };
 
-    function SingletonClass(scope, options) {
-      this.scope = scope;
-      this.options = options;
+    class SingletonClass {
+      constructor(scope, options) {
+        this.scope = scope;
+        this.options = options;
+      }
+      static scope = 'the-scope';
     }
-    SingletonClass.scope = 'the-scope';
 
     function OtherService() {}
     OtherService.transient = true;
 
-    var scoped = scope('the-scope', {}, {
+    const scoped = scope('the-scope', {}, {
       service: [service],
       singleton: [SingletonClass],
       'other-service': [OtherService]
     });
 
-    var instance1 = scoped.require('service');
-    expect(instance1.scope).to.equal(scoped);
-    expect(instance1.singleton).to.be.an.instanceOf(SingletonClass);
-    expect(instance1.other).to.be.an.instanceOf(OtherService);
+    const instance1 = scoped.require('service');
+    assert.equal(instance1.scope, scoped);
+    assert.ok(instance1.singleton instanceof SingletonClass);
+    assert.ok(instance1.other instanceof OtherService);
 
-    var instance2 = scoped.require('service');
-    expect(instance2).to.equal(instance1);
+    const instance2 = scoped.require('service');
+    assert.equal(instance2, instance1);
   });
 
   it('registers services', function() {
-    var scoped = scope('', {}, {});
-    function ServiceClass() {}
-    ServiceClass.transient = true;
-    scoped.register('service-class', ServiceClass);
-    var instance = scoped.require('service-class');
+    const scoped = scope('', {}, {});
+    class ServiceClass {
+      static transient = true;
+    }
 
-    expect(instance)
-      .to.be.an.instanceOf(ServiceClass);
+    scoped.register('service-class', ServiceClass);
+    const instance = scoped.require('service-class');
+
+    assert.ok(instance instanceof ServiceClass);
   });
 
   it('registers itself as a service', function() {
-    var scoped = scope('the-scope', {}, {});
-    var instance = scoped.require('the-scope');
+    const scoped = scope('the-scope', {}, {});
+    const instance = scoped.require('the-scope');
 
-    expect(instance).to.equal(scoped);
+    assert.equal(instance, scoped);
   });
 
   it('can create sub-scopes', function() {
-    function SuperService() {}
-    function SubService() {}
-    var superScope = scope('super', {}, {
+    class SuperService {}
+    class SubService {}
+
+    const superScope = scope('super', {}, {
       'super-service': [SuperService]
     });
-    var subScope = superScope.makeSubScope('sub', {});
+    const subScope = superScope.makeSubScope('sub', {});
     subScope.register('sub-service', SubService);
 
-    expect(superScope.require('super')).to.equal(superScope);
-    expect(superScope.require('super-service'))
-      .to.be.an.instanceOf(SuperService);
-    expect(superScope.require('sub-service')).to.not.be.ok;
+    assert.equal(superScope.require('super'), superScope);
+    assert.ok(superScope.require('super-service') instanceof SuperService);
+    assert.ok(!superScope.require('sub-service'));
 
-    expect(subScope.require('sub')).to.equal(subScope);
-    expect(subScope.require('super')).to.equal(superScope);
-    expect(subScope.require('super-service'))
-      .to.be.an.instanceOf(SuperService);
-    expect(subScope.require('sub-service'))
-      .to.be.an.instanceOf(SubService);
+    assert.equal(subScope.require('sub'), subScope);
+    assert.equal(subScope.require('super'), superScope);
+    assert.ok(subScope.require('super-service') instanceof SuperService);
+    assert.ok(subScope.require('sub-service') instanceof SubService);
   });
 
-  it('calls services', function(done) {
-    var results = [];
-    function ServiceClass(scope) {
-      this.scope = scope;
+  it('calls services', async function() {
+    const results = [];
+    class ServiceClass {
+      constructor(scope) {
+        this.scope = scope;
+      }
+      method(context) {
+        results.push('service');
+        results.push(context.one);
+      }
+      static transient = true;
     }
-    ServiceClass.prototype.method = function(context, next) {
-      results.push('service');
-      results.push(context.one);
-      next();
-    };
-    ServiceClass.transient = true;
-    function ServiceWithoutMethod(scope) {
-      this.scope = scope;
+
+    class ServiceWithoutMethod {
+      constructor(scope) {
+        this.scope = scope;
+      }
     }
-    function SingletonClass(scope) {
-      this.scope = scope;
+    class SingletonClass {
+      constructor(scope) {
+        this.scope = scope;
+      }
+      method(context) {
+        results.push('singleton');
+        results.push(context.two);
+      }
+      static scope = '';
     }
-    SingletonClass.prototype.method = function(context, next) {
-      results.push('singleton');
-      results.push(context.two);
-      next();
-    };
-    SingletonClass.scope = '';
-    var scoped = scope('', {}, {
+
+    const scoped = scope('', {}, {
       service: [ServiceClass, ServiceWithoutMethod, SingletonClass]
     });
 
-    scoped.callService('service', 'method', {one: 'one', two: 'two'}, function() {
-      expect(results).to.deep.equal(['service', 'one', 'singleton', 'two']);
-      done();
-    });
+    await scoped.callService('service', 'method', {one: 'one', two: 'two'});
+
+    assert.deepEqual(results, ['service', 'one', 'singleton', 'two']);
   });
 
-  it('passes on non-existing services', function(done) {
-    var scoped = scope('', {}, {});
+  it('passes on non-existing services', async function() {
+    const scoped = scope('', {}, {});
 
-    scoped.callService('service', 'method', {one: 'one', two: 'two'}, function() {
-      done();
-    });
+    await scoped.callService('service', 'method', {one: 'one', two: 'two'});
   });
 
-  it('runs life cycles', function(done) {
-    var results = [];
-    function ServiceClass(scope) {
-      this.scope = scope;
+  it('runs life cycles', async function() {
+    const results = [];
+    class ServiceClass {
+      constructor(scope) {
+        this.scope = scope;
+      }
+      method(context) {
+        results.push('service');
+        results.push(context.one);
+      }
+      static transient = true;
     }
-    ServiceClass.prototype.method = function(context, next) {
-      results.push('service');
-      results.push(context.one);
-      next();
-    };
-    ServiceClass.transient = true;
 
-    function SingletonClass(scope) {
-      this.scope = scope;
+    class SingletonClass {
+      constructor(scope) {
+        this.scope = scope;
+      }
+      async method(context) {
+        await delay(0);
+        results.push('singleton');
+        results.push(context.two);
+      }
+      static scope = '';
     }
-    SingletonClass.prototype.method = function(context, next) {
-      results.push('singleton');
-      results.push(context.two);
-      next();
-    };
-    SingletonClass.scope = '';
-    var scoped = scope('', {}, {
+
+    const scoped = scope('', {}, {
       service: [ServiceClass, SingletonClass]
     });
 
-    var lifecycle = scoped.lifecycle(
+    const lifecycle = scoped.lifecycle(
       'service', 'method',
-      function(context, next) {
+      async context => {
+        await delay(0);
         results.push('anonymous');
         results.push(context.three);
-        next();
       },
-      'service', 'method'
+      'service', 'method',
+      context => {
+        results.push('sync');
+      }
     );
-    lifecycle({one: 'one', two: 'two', three: 'three'}, function() {
-      expect(results).to.deep.equal([
+
+    await lifecycle({one: 'one', two: 'two', three: 'three'});
+    
+    assert.deepEqual(results, [
         'service', 'one', 'singleton', 'two',
         'anonymous', 'three',
-        'service', 'one', 'singleton', 'two'
-      ]);
-      done();
-    });
+        'service', 'one', 'singleton', 'two',
+        'sync'
+    ]);
   });
 
-  it("passes on life cycles services that don't exist", function(done) {
-    var scoped = scope('', {}, {});
+  it("passes on life cycles services that don't exist", async function() {
+    const scoped = scope('', {}, {});
 
-    var lifecycle = scoped.lifecycle(
+    const lifecycle = scoped.lifecycle(
       'service', 'method'
     );
-    lifecycle({one: 'one', two: 'two', three: 'three'}, function() {
-      done();
-    });
+
+    await lifecycle({one: 'one', two: 'two', three: 'three'});
   });
 });

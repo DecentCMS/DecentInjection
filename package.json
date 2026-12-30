@@ -1,24 +1,33 @@
 {
   "name": "decent-injection",
   "friendlyName": "Decent Injection",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "Dependency injection library built for, used, and battle-tested by DecentCMS. It features scope management, constructor injection, property injection, and service locator. It has no runtime dependency.",
-  "keywords": ["dependency injection", "service locator", "scope", "inversion of control"],
+  "keywords": [
+    "dependency injection",
+    "service locator",
+    "scope",
+    "inversion of control"
+  ],
+  "type": "module",
   "homepage": "https://github.com/DecentCMS/DecentInjection",
-  "bugs": "https://github.com/DecentCMS/DecentInjection/issues",
-  "main": "./lib/scope",
-  "repository": "https://github.com/DecentCMS/DecentInjection.git",
-  "scripts": {
-    "test": "./test/index"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DecentCMS/DecentInjection.git"
   },
+  "bugs": "https://github.com/DecentCMS/DecentInjection/issues",
+  "main": "./index.mjs",
+  "test": "./test/index.js",
+  "files": [
+    "LICENSE",
+    "readme.md",
+    "index.mjs"
+  ],
   "author": {
     "name": "Bertrand Le Roy",
     "url": "http://bertrandleroy.net"
   },
   "license": "MIT",
-  "devDependencies": {
-    "chai": "*",
-    "grunt-mocha-test": "*",
-    "mocha": "*"
-  }
+  "devDependencies": {},
+  "dependencies": {}
 }
